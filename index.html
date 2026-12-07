@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Scheda Anamnesi - Laser Diodo 808 nm</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
   :root {
     --primary: #1e293b;
@@ -156,17 +156,6 @@
     text-align: center;
   }
 
-  /* Contenitore off-screen a larghezza A4 fissa per esportazione PDF perfetta */
-  #pdf-render-host {
-    position: fixed;
-    left: -9999px;
-    top: 0;
-    width: 730px;
-    background: #fff;
-    z-index: -1;
-    pointer-events: none;
-  }
-
   @media (max-width: 640px) {
     .sheet { padding: 20px 16px; }
     .row-2, .signatures { grid-template-columns: 1fr; }
@@ -240,7 +229,7 @@
     <li>Il trattamento con Laser a Diodo 808 nm è un'<strong>epilazione progressiva, non definitiva</strong>, generalmente indolore o accompagnata da una lieve sensazione di calore/pizzicore.</li>
     <li>Il laser agisce efficacemente solo sui peli pigmentati in fase attiva (anagen); non ha efficacia su peli bianchi, grigi o privi di melanina.</li>
     <li>Nelle 4 settimane precedenti e durante tutto il ciclo di sedute è vietato rimuovere i peli con ceretta, pinzette o epilatori elettrici (è consentito solo il rasoio).</li>
-    <li>È necessario evitare l'esposizione diretta al sole e lampade UV per almeno 7–10 giorni prima e dopo ogni seduta, oltre all'uso di prodotti autoabbronzanti.</li>
+    <li>È necessario evitare l'esposizione diretta al sole e lampade UV per almeno 7-10 giorni prima e dopo ogni seduta, oltre all'uso di prodotti autoabbronzanti.</li>
     <li>Eventuali arrossamenti o lievi edemi perifollicolari post-trattamento sono reazioni fisiologiche e transitorie che scompaiono in poche ore.</li>
     <li>Mi impegno a comunicare all'operatore prima di ogni seduta qualsiasi variazione dello stato di salute, inizio di gravidanza o assunzione di nuovi farmaci.</li>
   </ul>
@@ -279,8 +268,6 @@
   <div class="toast" id="status-toast"></div>
 </div>
 
-<div id="pdf-render-host" aria-hidden="true"></div>
-
 <script>
   const WHATSAPP_NUMBER = '393276915961';
   const WHATSAPP_DISPLAY = '+39 327 691 5961';
@@ -292,14 +279,6 @@
     el.textContent = msg;
     el.style.display = 'block';
     setTimeout(() => { el.style.display = 'none'; }, 7000);
-  }
-
-  function escapeHtml(str) {
-    return str
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
   }
 
   function initPad(canvasId) {
@@ -354,108 +333,197 @@
     clearPad('sig-operatore');
   }
 
-  // Tabella 3 colonne: 100% compatibile con html2canvas (evita tagli di CSS Grid)
-  function renderChecklistTable(groupName) {
-    const items = Array.from(document.querySelectorAll(`[data-group="${groupName}"] input[type="checkbox"]`));
-    let html = '<table style="width:100%;border-collapse:collapse;table-layout:fixed;">';
-    for (let i = 0; i < items.length; i += 3) {
-      html += '<tr>';
-      for (let j = 0; j < 3; j++) {
-        const cb = items[i + j];
-        if (cb) {
-          const mark = cb.checked ? '&#10003;' : '&nbsp;';
-          const boxBg = cb.checked ? '#0f766e' : '#ffffff';
-          const boxColor = cb.checked ? '#ffffff' : '#333333';
-          const boxBorder = cb.checked ? '#0f766e' : '#475569';
-          html += `
-            <td style="width:33.33%;padding:4px 6px 4px 0;vertical-align:middle;font-size:12.5px;color:#111;">
-              <span style="display:inline-block;width:14px;height:14px;line-height:13px;text-align:center;border:1.5px solid ${boxBorder};background:${boxBg};color:${boxColor};font-weight:bold;font-size:11px;border-radius:2px;vertical-align:middle;margin-right:6px;">${mark}</span>
-              <span style="vertical-align:middle;">${escapeHtml(cb.value)}</span>
-            </td>`;
-        } else {
-          html += '<td style="width:33.33%;"></td>';
-        }
-      }
-      html += '</tr>';
-    }
-    html += '</table>';
-    return html;
-  }
+  // Generazione PDF vettoriale nativa in millimetri A4 (210x297 mm) - zero tagli e zero zoom
+  function generateVectorPdf() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
-  function buildPrintableElement() {
-    const nome = escapeHtml(document.getElementById('nome').value.trim()) || '______________________';
-    const cognome = escapeHtml(document.getElementById('cognome').value.trim()) || '______________________';
-    const altro = escapeHtml(document.getElementById('altro-farmaci').value.trim()) || 'Nessuno';
+    const pageW = 210;
+    const margin = 15;
+    const contentW = pageW - margin * 2; // 180 mm
+    let y = 18;
+
+    const TEAL = [15, 118, 110];
+    const DARK = [15, 23, 42];
+    const MUTED = [71, 85, 105];
+    const LIGHT_BG = [241, 245, 249];
+
+    // Intestazione
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
+    doc.setTextColor(...DARK);
+    doc.text('SCHEDA ANAMNESI ED EPILAZIONE LASER DIODO 808 nm', pageW / 2, y, { align: 'center' });
+
+    y += 4;
+    doc.setDrawColor(...TEAL);
+    doc.setLineWidth(0.8);
+    doc.line(margin, y, pageW - margin, y);
+    y += 7;
+
+    function drawSectionHeader(title) {
+      doc.setFillColor(...LIGHT_BG);
+      doc.rect(margin, y, contentW, 7, 'F');
+      doc.setFillColor(...TEAL);
+      doc.rect(margin, y, 1.8, 7, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10);
+      doc.setTextColor(...DARK);
+      doc.text(title.toUpperCase(), margin + 4.5, y + 4.8);
+      y += 11.5;
+    }
+
+    function drawCheckboxGrid(groupName) {
+      const items = Array.from(document.querySelectorAll(`[data-group="${groupName}"] input[type="checkbox"]`));
+      const colW = contentW / 3; // 60 mm
+      const rowH = 7.2;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+
+      items.forEach((cb, idx) => {
+        const col = idx % 3;
+        const row = Math.floor(idx / 3);
+        const x = margin + col * colW;
+        const cy = y + row * rowH;
+
+        const boxSize = 3.8;
+        const boxY = cy - 3.1;
+
+        if (cb.checked) {
+          doc.setFillColor(...TEAL);
+          doc.setDrawColor(...TEAL);
+          doc.setLineWidth(0.35);
+          doc.roundedRect(x, boxY, boxSize, boxSize, 0.5, 0.5, 'FD');
+
+          // Spunta vettoriale bianca
+          doc.setDrawColor(255, 255, 255);
+          doc.setLineWidth(0.55);
+          doc.line(x + 0.8, boxY + 2.0, x + 1.6, boxY + 2.9);
+          doc.line(x + 1.6, boxY + 2.9, x + 3.1, boxY + 1.0);
+        } else {
+          doc.setFillColor(255, 255, 255);
+          doc.setDrawColor(...MUTED);
+          doc.setLineWidth(0.35);
+          doc.roundedRect(x, boxY, boxSize, boxSize, 0.5, 0.5, 'FD');
+        }
+
+        doc.setTextColor(...DARK);
+        doc.text(cb.value, x + 5.8, cy);
+      });
+
+      const totalRows = Math.ceil(items.length / 3);
+      y += totalRows * rowH + 2;
+    }
+
+    // 1. Dati Anagrafici
+    drawSectionHeader('Dati Anagrafici');
+    const nome = document.getElementById('nome').value.trim() || '__________________________';
+    const cognome = document.getElementById('cognome').value.trim() || '__________________________';
+
+    doc.setFontSize(11);
+    doc.setTextColor(...DARK);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Nome:', margin, y);
+    doc.setFont('helvetica', 'normal');
+    doc.text(nome, margin + 15, y);
+
+    doc.setFont('helvetica', 'bold');
+    doc.text('Cognome:', margin + 92, y);
+    doc.setFont('helvetica', 'normal');
+    doc.text(cognome, margin + 114, y);
+    y += 8.5;
+
+    // 2. Anamnesi Generale
+    drawSectionHeader('Anamnesi Generale');
+    drawCheckboxGrid('anamnesi');
+
+    // 3. Farmaci e Integratori
+    drawSectionHeader('Farmaci e Integratori');
+    drawCheckboxGrid('farmaci');
+
+    const altro = document.getElementById('altro-farmaci').value.trim() || 'Nessuno';
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(...DARK);
+    doc.text('Altro:', margin, y);
+    doc.setFont('helvetica', 'normal');
+    const altroLines = doc.splitTextToSize(altro, contentW - 14);
+    doc.text(altroLines, margin + 13, y);
+    y += altroLines.length * 4.8 + 4.5;
+
+    // 4. Zone da Trattare
+    drawSectionHeader('Zone da Trattare');
+    drawCheckboxGrid('zone');
+
+    // 5. Consenso Informativo
+    drawSectionHeader('Consenso Informativo');
+    const consentItems = [
+      "Il trattamento con Laser a Diodo 808 nm è un'epilazione progressiva, non definitiva, generalmente indolore o accompagnata da una lieve sensazione di calore/pizzicore.",
+      "Il laser agisce efficacemente solo sui peli pigmentati in fase attiva (anagen); non ha efficacia su peli bianchi, grigi o privi di melanina.",
+      "Nelle 4 settimane precedenti e durante tutto il ciclo di sedute è vietato rimuovere i peli con ceretta, pinzette o epilatori elettrici (è consentito solo il rasoio).",
+      "È necessario evitare l'esposizione diretta al sole e lampade UV per almeno 7-10 giorni prima e dopo ogni seduta, oltre all'uso di prodotti autoabbronzanti.",
+      "Eventuali arrossamenti o lievi edemi perifollicolari post-trattamento sono reazioni fisiologiche e transitorie che scompaiono in poche ore.",
+      "Mi impegno a comunicare all'operatore prima di ogni seduta qualsiasi variazione dello stato di salute, inizio di gravidanza o assunzione di nuovi farmaci."
+    ];
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9.2);
+    doc.setTextColor(30, 41, 59);
+
+    consentItems.forEach(text => {
+      const lines = doc.splitTextToSize(text, contentW - 6);
+      doc.setFillColor(...TEAL);
+      doc.circle(margin + 1.8, y - 1.1, 0.7, 'F');
+      doc.text(lines, margin + 5, y);
+      y += lines.length * 4.3 + 1.8;
+    });
+
+    // 6. Data e Firme (posizionamento garantito nella pagina A4)
+    const sigBaseY = Math.min(Math.max(y + 18, 256), 274);
     const rawDate = document.getElementById('data-scheda').value;
     const dataFmt = rawDate ? rawDate.split('-').reverse().join('/') : '____/____/________';
-    const sigCli = document.getElementById('sig-cliente').toDataURL('image/png');
-    const sigOp = document.getElementById('sig-operatore').toDataURL('image/png');
 
-    const host = document.getElementById('pdf-render-host');
-    host.innerHTML = `
-      <div id="pdf-sheet" style="width:730px;box-sizing:border-box;font-family:Arial,Helvetica,sans-serif;color:#111;background:#fff;padding:10px 14px;line-height:1.4;">
-        <h1 style="text-align:center;font-size:17px;letter-spacing:0.4px;border-bottom:2px solid #0f766e;padding-bottom:8px;margin:0 0 14px 0;text-transform:uppercase;color:#0f172a;">
-          SCHEDA ANAMNESI ED EPILAZIONE LASER DIODO 808 nm
-        </h1>
+    // Data
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.setTextColor(...DARK);
+    doc.text('Data:', margin, sigBaseY - 8);
+    doc.setFont('helvetica', 'normal');
+    doc.text(dataFmt, margin, sigBaseY - 1.5);
+    doc.setDrawColor(...MUTED);
+    doc.setLineWidth(0.35);
+    doc.line(margin, sigBaseY, margin + 36, sigBaseY);
 
-        <div style="font-size:12px;font-weight:bold;background:#f1f5f9;padding:5px 9px;border-left:4px solid #0f766e;margin:12px 0 8px 0;text-transform:uppercase;color:#0f172a;">
-          Dati Anagrafici
-        </div>
-        <table style="width:100%;border-collapse:collapse;margin-bottom:6px;">
-          <tr>
-            <td style="width:50%;font-size:13.5px;padding:4px 8px 4px 0;"><strong>Nome:</strong> ${nome}</td>
-            <td style="width:50%;font-size:13.5px;padding:4px 0;"><strong>Cognome:</strong> ${cognome}</td>
-          </tr>
-        </table>
+    // Funzione helper per inserire immagine firma mantenendo le proporzioni
+    function drawSignatureBlock(canvasId, label, boxX, boxW) {
+      const canvas = document.getElementById(canvasId);
+      const imgData = canvas.toDataURL('image/png');
+      const maxH = 20;
+      const ratio = canvas.width / canvas.height;
+      let drawW = boxW;
+      let drawH = drawW / ratio;
+      if (drawH > maxH) {
+        drawH = maxH;
+        drawW = drawH * ratio;
+      }
+      const imgX = boxX + (boxW - drawW) / 2;
+      const imgY = sigBaseY - drawH - 1;
+      doc.addImage(imgData, 'PNG', imgX, imgY, drawW, drawH);
 
-        <div style="font-size:12px;font-weight:bold;background:#f1f5f9;padding:5px 9px;border-left:4px solid #0f766e;margin:12px 0 8px 0;text-transform:uppercase;color:#0f172a;">
-          Anamnesi Generale
-        </div>
-        ${renderChecklistTable('anamnesi')}
+      doc.setDrawColor(...MUTED);
+      doc.setLineWidth(0.35);
+      doc.line(boxX, sigBaseY, boxX + boxW, sigBaseY);
 
-        <div style="font-size:12px;font-weight:bold;background:#f1f5f9;padding:5px 9px;border-left:4px solid #0f766e;margin:12px 0 8px 0;text-transform:uppercase;color:#0f172a;">
-          Farmaci e Integratori
-        </div>
-        ${renderChecklistTable('farmaci')}
-        <div style="margin-top:6px;font-size:12.5px;padding:2px 0;"><strong>Altro:</strong> ${altro}</div>
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.setTextColor(...DARK);
+      doc.text(label, boxX + boxW / 2, sigBaseY + 4.8, { align: 'center' });
+    }
 
-        <div style="font-size:12px;font-weight:bold;background:#f1f5f9;padding:5px 9px;border-left:4px solid #0f766e;margin:12px 0 8px 0;text-transform:uppercase;color:#0f172a;">
-          Zone da Trattare
-        </div>
-        ${renderChecklistTable('zone')}
+    drawSignatureBlock('sig-cliente', 'Firma Cliente', margin + 46, 62);
+    drawSignatureBlock('sig-operatore', 'Firma Operatore', margin + 118, 62);
 
-        <div style="font-size:12px;font-weight:bold;background:#f1f5f9;padding:5px 9px;border-left:4px solid #0f766e;margin:12px 0 8px 0;text-transform:uppercase;color:#0f172a;">
-          Consenso Informativo
-        </div>
-        <ul style="margin:4px 0 12px 0;padding-left:18px;font-size:11.5px;line-height:1.42;color:#1e293b;">
-          <li style="margin-bottom:4px;">Il trattamento con Laser a Diodo 808 nm è un'<strong>epilazione progressiva, non definitiva</strong>, generalmente indolore o accompagnata da una lieve sensazione di calore/pizzicore.</li>
-          <li style="margin-bottom:4px;">Il laser agisce efficacemente solo sui peli pigmentati in fase attiva (anagen); non ha efficacia su peli bianchi, grigi o privi di melanina.</li>
-          <li style="margin-bottom:4px;">Nelle 4 settimane precedenti e durante tutto il ciclo di sedute è vietato rimuovere i peli con ceretta, pinzette o epilatori elettrici (è consentito solo il rasoio).</li>
-          <li style="margin-bottom:4px;">È necessario evitare l'esposizione diretta al sole e lampade UV per almeno 7–10 giorni prima e dopo ogni seduta, oltre all'uso di prodotti autoabbronzanti.</li>
-          <li style="margin-bottom:4px;">Eventuali arrossamenti o lievi edemi perifollicolari post-trattamento sono reazioni fisiologiche e transitorie che scompaiono in poche ore.</li>
-          <li style="margin-bottom:4px;">Mi impegno a comunicare all'operatore prima di ogni seduta qualsiasi variazione dello stato di salute, inizio di gravidanza o assunzione di nuovi farmaci.</li>
-        </ul>
-
-        <table style="width:100%;border-collapse:collapse;margin-top:18px;table-layout:fixed;">
-          <tr>
-            <td style="width:20%;vertical-align:bottom;font-size:12.5px;padding-right:12px;">
-              <strong>Data:</strong><br>
-              <div style="margin-top:6px;padding-bottom:4px;border-bottom:1px solid #333;">${dataFmt}</div>
-            </td>
-            <td style="width:40%;vertical-align:bottom;text-align:center;padding:0 12px;">
-              <img src="${sigCli}" style="width:100%;height:62px;object-fit:contain;border-bottom:1px solid #333;display:block;margin-bottom:4px;">
-              <span style="font-size:11.5px;font-weight:bold;">Firma Cliente</span>
-            </td>
-            <td style="width:40%;vertical-align:bottom;text-align:center;padding-left:12px;">
-              <img src="${sigOp}" style="width:100%;height:62px;object-fit:contain;border-bottom:1px solid #333;display:block;margin-bottom:4px;">
-              <span style="font-size:11.5px;font-weight:bold;">Firma Operatore</span>
-            </td>
-          </tr>
-        </table>
-      </div>
-    `;
-
-    return host.querySelector('#pdf-sheet');
+    return doc;
   }
 
   async function handleExport(mode) {
@@ -470,33 +538,14 @@
     const fileName = `Anamnesi_${safeName}.pdf`;
     const fullName = [rawNome, rawCognome].filter(Boolean).join(' ') || 'Cliente';
 
-    const element = buildPrintableElement();
-
-    // Attende un frame per garantire il rendering completo nel DOM off-screen
-    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-
-    const opt = {
-      margin: [8, 8, 8, 8],
-      filename: fileName,
-      image: { type: 'jpeg', quality: 0.98 },
-      html2canvas: {
-        scale: 2,
-        useCORS: true,
-        scrollX: 0,
-        scrollY: 0,
-        windowWidth: 794,
-        width: 730
-      },
-      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-      pagebreak: { mode: ['avoid-all'] }
-    };
-
     try {
+      const doc = generateVectorPdf();
+
       if (mode === 'download') {
-        await html2pdf().set(opt).from(element).save();
-        showToast(`File "${fileName}" salvato nella cartella Download.`);
+        doc.save(fileName);
+        showToast(`File "${fileName}" salvato correttamente.`);
       } else if (mode === 'whatsapp') {
-        const pdfBlob = await html2pdf().set(opt).from(element).outputPdf('blob');
+        const pdfBlob = doc.output('blob');
         const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
 
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -530,7 +579,6 @@
         showToast(`PDF scaricato! Trascina "${fileName}" nella chat WhatsApp appena aperta.`);
       }
     } finally {
-      document.getElementById('pdf-render-host').innerHTML = '';
       btnPdf.disabled = false;
       btnWa.disabled = false;
     }
