@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scheda Anamnesi - Laser Diodo 808 nm</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<style>
+  :root {
+    --primary: #1e293b;
+    --accent: #0f766e;
+    --wa: #25D366;
+    --wa-dark: #1ebe5d;
+    --border: #cbd5e1;
+    --bg: #f8fafc;
+  }
+  * { box-sizing: border-box; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+  body { background: var(--bg); color: var(--primary); margin: 0; padding: 16px; }
+  .sheet {
+    max-width: 800px;
+    margin: 0 auto;
+    background: #fff;
+    padding: 28px 32px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+  }
+  h1 {
+    text-align: center;
+    font-size: 18px;
+    letter-spacing: 0.5px;
+    margin: 0 0 18px 0;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--accent);
+    text-transform: uppercase;
+  }
+  h2 {
+    font-size: 13px;
+    background: #f1f5f9;
+    padding: 6px 10px;
+    margin: 16px 0 8px 0;
+    border-left: 4px solid var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .sub { font-size: 11px; color: #64748b; margin: -4px 0 10px 0; font-style: italic; }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 12px; font-weight: 600; }
+  .field input[type="text"], .field input[type="date"] {
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 13px;
+  }
+  .grid-checks {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px 12px;
+  }
+  .check-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .check-item input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .altro-row { margin-top: 8px; display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+  .altro-row input {
+    flex: 1;
+    padding: 5px 8px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 12.5px;
+  }
+  .consent-list {
+    margin: 6px 0 12px 0;
+    padding-left: 18px;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: #334155;
+  }
+  .consent-list li { margin-bottom: 4px; }
+  .signatures {
+    display: grid;
+    grid-template-columns: 140px 1fr 1fr;
+    gap: 14px;
+    margin-top: 14px;
+    align-items: end;
+  }
+  .sig-box { display: flex; flex-direction: column; gap: 4px; }
+  .sig-header { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; font-weight: 600; }
+  .sig-clear {
+    background: none;
+    border: none;
+    color: #dc2626;
+    font-size: 11px;
+    cursor: pointer;
+    padding: 0;
+    text-decoration: underline;
+  }
+  canvas.sig-pad {
+    width: 100%;
+    height: 75px;
+    border: 1px dashed #94a3b8;
+    border-radius: 4px;
+    background: #fafafa;
+    touch-action: none;
+    cursor: crosshair;
+  }
+  .actions {
+    margin-top: 22px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: flex-end;
+    align-items: center;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border: none;
+    border-radius: 6px;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, opacity 0.15s ease;
+  }
+  .btn:disabled { opacity: 0.65; cursor: wait; }
+  .btn-reset { background: #e2e8f0; color: var(--primary); }
+  .btn-reset:hover { background: #cbd5e1; }
+  .btn-pdf { background: var(--accent); color: #fff; }
+  .btn-pdf:hover { background: #115e59; }
+  .btn-wa { background: var(--wa); color: #fff; }
+  .btn-wa:hover { background: var(--wa-dark); }
+  .btn-wa svg { width: 18px; height: 18px; fill: currentColor; flex-shrink: 0; }
+
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #0f172a;
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 6px;
+    font-size: 13px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+    z-index: 999;
+    text-align: center;
+  }
+  .toast.show { opacity: 1; }
+
+  @media (max-width: 640px) {
+    .row-2, .signatures { grid-template-columns: 1fr; }
+    .grid-checks { grid-template-columns: repeat(2, 1fr); }
+    .actions { justify-content: stretch; }
+    .btn { flex: 1; }
+  }
+</style>
+</head>
+<body>
+
+<div class="sheet" id="form-sheet">
+  <h1>Scheda Anamnesi ed Epilazione Laser Diodo 808 nm</h1>
+
+  <h2>Dati Anagrafici</h2>
+  <div class="row-2">
+    <div class="field">
+      <label for="nome">Nome</label>
+      <input type="text" id="nome" placeholder="Inserisci nome">
+    </div>
+    <div class="field">
+      <label for="cognome">Cognome</label>
+      <input type="text" id="cognome" placeholder="Inserisci cognome">
+    </div>
+  </div>
+
+  <h2>Anamnesi Generale</h2>
+  <p class="sub">Spunta se hai una delle seguenti condizioni:</p>
+  <div class="grid-checks" data-group="anamnesi">
+    <label class="check-item"><input type="checkbox" value="Gravidanza"> Gravidanza</label>
+    <label class="check-item"><input type="checkbox" value="Allattamento"> Allattamento</label>
+    <label class="check-item"><input type="checkbox" value="Tiroide"> Tiroide</label>
+    <label class="check-item"><input type="checkbox" value="Diabete"> Diabete</label>
+    <label class="check-item"><input type="checkbox" value="Epilessia"> Epilessia</label>
+    <label class="check-item"><input type="checkbox" value="Tumore"> Tumore</label>
+    <label class="check-item"><input type="checkbox" value="Malattie autoimmuni"> Malattie autoimmuni</label>
+    <label class="check-item"><input type="checkbox" value="Sindrome ovaio policistico"> Sindrome ovaio policistico</label>
+    <label class="check-item"><input type="checkbox" value="Cancro"> Cancro</label>
+  </div>
+
+  <h2>Farmaci e Integratori</h2>
+  <p class="sub">Spunta se assumi una delle seguenti sostanze:</p>
+  <div class="grid-checks" data-group="farmaci">
+    <label class="check-item"><input type="checkbox" value="Antibiotico"> Antibiotico</label>
+    <label class="check-item"><input type="checkbox" value="Cortisone"> Cortisone</label>
+    <label class="check-item"><input type="checkbox" value="Anticoagulanti"> Anticoagulanti</label>
+    <label class="check-item"><input type="checkbox" value="Ormoni"> Ormoni</label>
+    <label class="check-item"><input type="checkbox" value="Fotosensibilizzanti"> Fotosensibilizzanti</label>
+    <label class="check-item"><input type="checkbox" value="Vitamina A"> Vitamina A</label>
+    <label class="check-item"><input type="checkbox" value="Acido mandelico"> Acido mandelico</label>
+    <label class="check-item"><input type="checkbox" value="Retinolo"> Retinolo</label>
+  </div>
+  <div class="altro-row">
+    <label for="altro-farmaci"><strong>Altro:</strong></label>
+    <input type="text" id="altro-farmaci" placeholder="Specificare eventuali altri farmaci o integratori...">
+  </div>
+
+  <h2>Zone da Trattare</h2>
+  <div class="grid-checks" data-group="zone">
+    <label class="check-item"><input type="checkbox" value="Viso"> Viso</label>
+    <label class="check-item"><input type="checkbox" value="Ascelle"> Ascelle</label>
+    <label class="check-item"><input type="checkbox" value="Braccia"> Braccia</label>
+    <label class="check-item"><input type="checkbox" value="Addome"> Addome</label>
+    <label class="check-item"><input type="checkbox" value="Schiena"> Schiena</label>
+    <label class="check-item"><input type="checkbox" value="Inguine"> Inguine</label>
+    <label class="check-item"><input type="checkbox" value="Gambe"> Gambe</label>
+  </div>
+
+  <h2>Consenso Informativo</h2>
+  <ul class="consent-list">
+    <li>Il trattamento con Laser a Diodo 808 nm è un'<strong>epilazione progressiva, non definitiva</strong>, generalmente indolore o accompagnata da una lieve sensazione di calore/pizzicore.</li>
+    <li>Il laser agisce efficacemente solo sui peli pigmentati in fase attiva (anagen); non ha efficacia su peli bianchi, grigi o privi di melanina.</li>
+    <li>Nelle 4 settimane precedenti e durante tutto il ciclo di sedute è vietato rimuovere i peli con ceretta, pinzette o epilatori elettrici (è consentito solo il rasoio).</li>
+    <li>È necessario evitare l'esposizione diretta al sole e lampade UV per almeno 7–10 giorni prima e dopo ogni seduta, oltre all'uso di prodotti autoabbronzanti.</li>
+    <li>Eventuali arrossamenti o lievi edemi perifollicolari post-trattamento sono reazioni fisiologiche e transitorie che scompaiono in poche ore.</li>
+    <li>Mi impegno a comunicare all'operatore prima di ogni seduta qualsiasi variazione dello stato di salute, inizio di gravidanza o assunzione di nuovi farmaci.</li>
+  </ul>
+
+  <div class="signatures">
+    <div class="field">
+      <label for="data-scheda">Data</label>
+      <input type="date" id="data-scheda">
+    </div>
+    <div class="sig-box">
+      <div class="sig-header">
+        <span>Firma Cliente</span>
+        <button type="button" class="sig-clear" onclick="clearPad('sig-cliente')">Cancella</button>
+      </div>
+      <canvas id="sig-cliente" class="sig-pad"></canvas>
+    </div>
+    <div class="sig-box">
+      <div class="sig-header">
+        <span>Firma Operatore</span>
+        <button type="button" class="sig-clear" onclick="clearPad('sig-operatore')">Cancella</button>
+      </div>
+      <canvas id="sig-operatore" class="sig-pad"></canvas>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button type="button" class="btn btn-reset" onclick="resetForm()">Svuota Modulo</button>
+    <button type="button" class="btn btn-pdf" id="btn-save-pdf" onclick="handleExport('download')">Salva PDF</button>
+    <button type="button" class="btn btn-wa" id="btn-send-wa" onclick="handleExport('whatsapp')" title="Esporta PDF e invia su WhatsApp">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16.004 3.2c-7.06 0-12.8 5.74-12.8 12.8 0 2.256.59 4.46 1.71 6.402L3.1 29.02l6.79-1.78a12.74 12.74 0 0 0 6.114 1.56h.005c7.058 0 12.798-5.74 12.798-12.8 0-3.42-1.332-6.636-3.75-9.054A12.716 12.716 0 0 0 16.004 3.2zm0 23.438h-.004a10.6 10.6 0 0 1-5.404-1.48l-.388-.23-4.028 1.056 1.075-3.927-.252-.402a10.585 10.585 0 0 1-1.624-5.655c0-5.862 4.77-10.632 10.634-10.632 2.84 0 5.51 1.106 7.516 3.115a10.562 10.562 0 0 1 3.112 7.522c0 5.862-4.772 10.633-10.637 10.633zm5.833-7.963c-.32-.16-1.892-.934-2.185-1.04-.293-.107-.506-.16-.72.16-.213.32-.826 1.04-1.013 1.253-.186.214-.373.24-.693.08-.32-.16-1.35-.498-2.572-1.588-.95-.848-1.592-1.895-1.778-2.215-.187-.32-.02-.493.14-.652.144-.143.32-.373.48-.56.16-.187.213-.32.32-.533.106-.214.053-.4-.027-.56-.08-.16-.72-1.734-.986-2.374-.26-.624-.524-.54-.72-.55l-.613-.01c-.213 0-.56.08-.853.4-.293.32-1.12 1.094-1.12 2.668 0 1.573 1.146 3.094 1.306 3.307.16.214 2.256 3.445 5.465 4.83.763.33 1.36.527 1.824.674.766.244 1.464.21 2.015.127.615-.092 1.892-.773 2.158-1.52.267-.747.267-1.387.187-1.52-.08-.134-.293-.214-.613-.374z"/>
+      </svg>
+      Invia su WhatsApp
+    </button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const WHATSAPP_NUMBER = '393276915961';
+  const WHATSAPP_DISPLAY = '+39 3276915961';
+
+  document.getElementById('data-scheda').valueAsDate = new Date();
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 4000);
+  }
+
+  function initPad(canvasId) {
+    const canvas = document.getElementById(canvasId);
+    const ctx = canvas.getContext('2d');
+    let drawing = false;
+
+    function resize() {
+      const ratio = Math.max(window.devicePixelRatio || 1, 1);
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * ratio;
+      canvas.height = rect.height * ratio;
+      ctx.scale(ratio, ratio);
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#0f172a';
+    }
+    resize();
+
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return { x: clientX - rect.left, y: clientY - rect.top };
+    }
+
+    const start = (e) => { drawing = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
+    const move = (e) => { if (!drawing) return; e.preventDefault(); const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); };
+    const end = () => { drawing = false; };
+
+    canvas.addEventListener('mousedown', start);
+    canvas.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', end);
+    canvas.addEventListener('touchstart', start, { passive: false });
+    canvas.addEventListener('touchmove', move, { passive: false });
+    canvas.addEventListener('touchend', end);
+  }
+
+  function clearPad(id) {
+    const c = document.getElementById(id);
+    c.getContext('2d').clearRect(0, 0, c.width, c.height);
+  }
+
+  initPad('sig-cliente');
+  initPad('sig-operatore');
+
+  function resetForm() {
+    document.querySelectorAll('input[type="text"]').forEach(i => i.value = '');
+    document.querySelectorAll('input[type="checkbox"]').forEach(c => c.checked = false);
+    document.getElementById('data-scheda').valueAsDate = new Date();
+    clearPad('sig-cliente');
+    clearPad('sig-operatore');
+  }
+
+  function renderChecklist(groupName) {
+    return Array.from(document.querySelectorAll(`[data-group="${groupName}"] input[type="checkbox"]`))
+      .map(cb => `<span style="font-size:10pt;display:flex;align-items:center;gap:6px;"><span style="display:inline-block;width:13px;height:13px;border:1px solid #333;text-align:center;line-height:13px;font-weight:bold;font-size:10pt;">${cb.checked ? '&#10003;' : '&nbsp;'}</span> ${cb.value}</span>`)
+      .join('');
+  }
+
+  function buildPrintableElement() {
+    const nome = document.getElementById('nome').value.trim() || '______________________';
+    const cognome = document.getElementById('cognome').value.trim() || '______________________';
+    const altro = document.getElementById('altro-farmaci').value.trim() || 'Nessuno';
+    const rawDate = document.getElementById('data-scheda').value;
+    const dataFmt = rawDate ? rawDate.split('-').reverse().join('/') : '____/____/________';
+    const sigCli = document.getElementById('sig-cliente').toDataURL();
+    const sigOp = document.getElementById('sig-operatore').toDataURL();
+
+    const wrapper = document.createElement('div');
+    wrapper.style.cssText = 'font-family:Arial,sans-serif;color:#111;font-size:10.5pt;line-height:1.35;padding:6mm;background:#fff;';
+    wrapper.innerHTML = `
+      <h1 style="text-align:center;font-size:14pt;border-bottom:2px solid #0f766e;padding-bottom:6px;margin:0 0 12px 0;">SCHEDA ANAMNESI ED EPILAZIONE LASER DIODO 808 nm</h1>
+      <h2 style="font-size:10pt;background:#f1f5f9;padding:4px 8px;border-left:3px solid #0f766e;margin:10px 0 6px 0;text-transform:uppercase;">Dati Anagrafici</h2>
+      <div style="display:flex;justify-content:space-between;gap:20px;margin-bottom:8px;font-size:11pt;">
+        <div><strong>Nome:</strong> ${nome}</div>
+        <div><strong>Cognome:</strong> ${cognome}</div>
+      </div>
+
+      <h2 style="font-size:10pt;background:#f1f5f9;padding:4px 8px;border-left:3px solid #0f766e;margin:10px 0 6px 0;text-transform:uppercase;">Anamnesi Generale</h2>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px 10px;">${renderChecklist('anamnesi')}</div>
+
+      <h2 style="font-size:10pt;background:#f1f5f9;padding:4px 8px;border-left:3px solid #0f766e;margin:10px 0 6px 0;text-transform:uppercase;">Farmaci e Integratori</h2>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px 10px;">${renderChecklist('farmaci')}</div>
+      <div style="margin-top:6px;font-size:10pt;"><strong>Altro:</strong> ${altro}</div>
+
+      <h2 style="font-size:10pt;background:#f1f5f9;padding:4px 8px;border-left:3px solid #0f766e;margin:10px 0 6px 0;text-transform:uppercase;">Zone da Trattare</h2>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px 10px;">${renderChecklist('zone')}</div>
+
+      <h2 style="font-size:10pt;background:#f1f5f9;padding:4px 8px;border-left:3px solid #0f766e;margin:10px 0 6px 0;text-transform:uppercase;">Consenso Informativo</h2>
+      <ul style="margin:4px 0 10px 0;padding-left:16px;font-size:9pt;">
+        <li style="margin-bottom:3px;">Il trattamento con Laser a Diodo 808 nm è un'<strong>epilazione progressiva, non definitiva</strong>, generalmente indolore o accompagnata da una lieve sensazione di calore/pizzicore.</li>
+        <li style="margin-bottom:3px;">Il laser agisce efficacemente solo sui peli pigmentati in fase attiva (anagen); non ha efficacia su peli bianchi, grigi o privi di melanina.</li>
+        <li style="margin-bottom:3px;">Nelle 4 settimane precedenti e durante tutto il ciclo di sedute è vietato rimuovere i peli con ceretta, pinzette o epilatori elettrici (è consentito solo il rasoio).</li>
+        <li style="margin-bottom:3px;">È necessario evitare l'esposizione diretta al sole e lampade UV per almeno 7–10 giorni prima e dopo ogni seduta, oltre all'uso di prodotti autoabbronzanti.</li>
+        <li style="margin-bottom:3px;">Eventuali arrossamenti o lievi edemi perifollicolari post-trattamento sono reazioni fisiologiche e transitorie che scompaiono in poche ore.</li>
+        <li style="margin-bottom:3px;">Mi impegno a comunicare all'operatore prima di ogni seduta qualsiasi variazione dello stato di salute, inizio di gravidanza o assunzione di nuovi farmaci.</li>
+      </ul>
+
+      <div style="display:grid;grid-template-columns:120px 1fr 1fr;gap:16px;margin-top:14px;align-items:end;">
+        <div><strong>Data:</strong><br>${dataFmt}</div>
+        <div style="text-align:center;font-size:9.5pt;"><img src="${sigCli}" style="width:100%;height:55px;object-fit:contain;border-bottom:1px solid #333;display:block;margin-bottom:4px;">Firma Cliente</div>
+        <div style="text-align:center;font-size:9.5pt;"><img src="${sigOp}" style="width:100%;height:55px;object-fit:contain;border-bottom:1px solid #333;display:block;margin-bottom:4px;">Firma Operatore</div>
+      </div>
+    `;
+    return wrapper;
+  }
+
+  async function handleExport(mode) {
+    const btnPdf = document.getElementById('btn-save-pdf');
+    const btnWa = document.getElementById('btn-send-wa');
+    btnPdf.disabled = true;
+    btnWa.disabled = true;
+
+    const rawNome = document.getElementById('nome').value.trim();
+    const rawCognome = document.getElementById('cognome').value.trim();
+    const safeName = [rawNome, rawCognome].filter(Boolean).join('_').replace(/[^a-zA-Z0-9_-]/g, '') || 'Cliente';
+    const fileName = `Anamnesi_${safeName}.pdf`;
+    const fullName = [rawNome, rawCognome].filter(Boolean).join(' ') || 'Cliente';
+
+    const element = buildPrintableElement();
+    const opt = {
+      margin: 8,
+      filename: fileName,
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    };
+
+    try {
+      if (mode === 'download') {
+        await html2pdf().set(opt).from(element).save();
+        showToast(`PDF salvato: ${fileName}`);
+      } else if (mode === 'whatsapp') {
+        const pdfBlob = await html2pdf().set(opt).from(element).outputPdf('blob');
+        const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
+
+        // Copia il numero negli appunti per incollarlo rapidamente su WhatsApp se serve
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(WHATSAPP_DISPLAY).catch(() => {});
+        }
+
+        // Su Android/iOS con GitHub Pages (HTTPS) allega direttamente il PDF via menu Condividi
+        if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+          showToast(`Numero ${WHATSAPP_DISPLAY} copiato! Scegli WhatsApp per inviare il PDF.`);
+          try {
+            await navigator.share({
+              files: [pdfFile],
+              title: fileName,
+              text: `Scheda anamnesi laser - ${fullName}`
+            });
+            return;
+          } catch (err) {
+            if (err.name === 'AbortError') return;
+          }
+        }
+
+        // Fallback Desktop: scarica il PDF e apre la chat diretta con +39 3276915961
+        const url = URL.createObjectURL(pdfBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+        const msgText = encodeURIComponent(`Ciao! Invio la scheda anamnesi laser di ${fullName} (${fileName}).`);
+        window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${msgText}`, '_blank', 'noopener,noreferrer');
+      }
+    } finally {
+      btnPdf.disabled = false;
+      btnWa.disabled = false;
+    }
+  }
+</script>
+</body>
+</html>
